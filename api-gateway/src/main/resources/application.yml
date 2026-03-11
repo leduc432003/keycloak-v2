@@ -1,0 +1,60 @@
+server:
+  port: ${SERVER_PORT:8888}
+
+spring:
+  application:
+    name: api-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:8080}/realms/${KEYCLOAK_REALM:microservices-realm}
+          jwk-set-uri: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:8080}/realms/${KEYCLOAK_REALM:microservices-realm}/protocol/openid-connect/certs
+
+  cloud:
+    gateway:
+      routes:
+        # Auth Service Routes (No token required for public endpoints like login/register)
+        - id: auth-service-public
+          uri: ${AUTH_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/auth/login, /api/auth/register, /api/auth/refresh
+          filters:
+            - StripPrefix=0 # we want to pass the exact path
+
+        - id: auth-service-protected
+          uri: ${AUTH_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - AuthForwardingFilter
+
+        # User Service Routes
+        - id: user-service
+          uri: ${USER_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - AuthForwardingFilter
+
+        # Order Service Routes
+        - id: order-service
+          uri: ${ORDER_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - AuthForwardingFilter
+
+        # Wallet Service Routes
+        - id: wallet-service
+          uri: ${WALLET_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/wallets/**
+          filters:
+            - AuthForwardingFilter
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.security: DEBUG
+    com.microservices: DEBUG
